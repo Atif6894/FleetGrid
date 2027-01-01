@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FleetGrid · Warehouse 01</title>
+<style>
+*{box-sizing:border-box}
+:root{--line:#d8dfe2;--ink:#17232c;--soft:#576673;--paper:#f5f7f8;--accent:#154fa4}
+body{margin:0;font:14px "Segoe UI",system-ui,sans-serif;color:var(--ink)}
+header,.row,button,.tools,footer,.modes,.transport,h2{display:flex;align-items:center;gap:10px}
+header{height:64px;padding:0 22px;border-bottom:1px solid var(--line)}
+h1,h2{margin:0;font-weight:650;letter-spacing:-.5px}h1{font-size:21px}h2{font-size:16px}
+small,.sub,p,footer{font-size:12px;color:var(--soft);line-height:1.5;font-weight:400;letter-spacing:0}
+.push{margin-left:auto}
+button,select{cursor:pointer;font:600 13px "Segoe UI",system-ui,sans-serif;border:1px solid #cbd3d8;color:inherit;background:white;border-radius:5px;height:34px;padding:0 12px;justify-content:center;gap:6px}
+button:hover,select:hover{background:#eef2f4;border-color:#8794a0}
+button:disabled{opacity:.46;cursor:default}
+button:focus-visible,canvas:focus-visible{outline:3px solid #619eec}
+#stop{color:#b82716;border-color:#e1ada9}
+#stop:before{content:"";width:10px;height:10px;background:currentColor;border-radius:2px}
+#stop.active{background:#b82716;color:white}
+#live:before{content:"";display:inline-block;width:8px;height:8px;background:#14815a;border-radius:50%;margin-right:7px}
+#live.warn:before{background:#cb421d}
+#live{font-size:13px;font-weight:600;margin-right:9px}
+.sub{border-left:1px solid var(--line);padding-left:16px;margin-left:6px;font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 354px;min-height:calc(100svh - 64px)}
+article,aside{display:flex;flex-direction:column;min-width:0}
+aside{border-left:1px solid var(--line)}
+#stage{position:relative;flex:1;min-height:470px;background:#cdd6db;overflow:hidden}
+canvas{display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+[hidden]{display:none!important}
+.tools,.hint,#badges,#error{position:absolute}
+.tools{top:16px;left:17px;right:17px;gap:6px}
+.tools button,.modes{background:#ffffffee;border:0;box-shadow:0 1px 3px #1c37411c}
+.modes{padding:3px;gap:2px;border-radius:6px}
+.modes button{height:29px;box-shadow:none;background:transparent}
+.tools .chosen,.primary{color:white;background:#20303f}
+.tools button:hover,.primary:hover{background:#384d60;color:white}
+.hint{left:19px;bottom:13px;color:#283941;font-size:12px;pointer-events:none;background:#ffffffc9;padding:4px 8px;border-radius:4px}
+#badges{inset:0;pointer-events:none}
+.tag{position:absolute;transform:translate(-50%,-100%);color:white;padding:3px 7px;border-radius:4px;font:700 12px Consolas,monospace;box-shadow:0 1px 4px #10203730}
+.tag.selected{outline:2px solid white}
+#error{top:40%;left:10%;max-width:80%;color:#ad2112;background:white}
+.transport{padding:11px 17px;flex-wrap:wrap;border-block:1px solid var(--line)}
+#play{min-width:86px}
+code,time,#clock,.num{font:13px Consolas,monospace;font-variant-numeric:tabular-nums}
+#clock{margin-left:6px}
+label{font-size:13px;display:flex;align-items:center;gap:6px}
+input{accent-color:var(--accent);width:15px;height:15px;margin:0}
+section{padding:18px 20px}aside section{border-bottom:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stats b{display:block;font:600 23px "Segoe UI",sans-serif;letter-spacing:-.6px;margin-top:2px}
+.bot{display:grid;grid-template-columns:61px 1fr 54px;gap:6px;width:100%;height:49px;text-align:left;border:0;background:white;border-bottom:1px solid #e6eaed;border-radius:0;font-weight:500;padding:0 9px}
+.bot.selected{background:#eaf1fb;box-shadow:inset 3px 0 var(--accent)}
+.robot{display:flex;gap:7px;align-items:center;font-weight:650}
+.robot i{width:10px;height:10px;border-radius:2px}
+.bat{text-align:right;font:13px Consolas,monospace}
+meter{display:block;width:100%;height:6px;margin-top:1px}
+#roster{margin-top:12px}
+#telemetry{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin:15px 0}
+#telemetry code{display:block;margin-top:2px;font-size:14px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.actions button{padding:0 5px}
+#message{margin:12px 0 0;min-height:36px}
+footer{padding:13px 20px;margin-top:auto}
+.events{min-height:174px}
+.events button{height:28px;font-size:12px}
+#log{margin-top:9px}
+.event{display:flex;gap:17px;align-items:center;line-height:25px;font-size:13px}
+time{color:var(--soft);font-size:12px}
+#bridge{color:var(--soft)}
+@media(max-width:1080px){main{grid-template-columns:minmax(0,1fr) 319px}section{padding:15px}.transport{gap:8px}.tools button{padding:0 8px}.sub{display:none}}
+@media(max-width:830px){main{grid-template-columns:100%}header{padding:0 12px;height:54px;gap:6px}h1{font-size:17px}#live{font-size:11px;margin-right:2px}#stop{font-size:12px;padding:0 7px}#stage{min-height:clamp(345px,67vw,490px)}.tools{top:8px;left:8px;right:8px}.tools button{font-size:12px}.hint{font-size:10px;left:7px;bottom:7px}.transport{padding:10px}.transport .push{margin:0}.events{order:3;min-height:auto}aside{border:0;border-top:1px solid var(--line)}.tag{font-size:10px;padding:2px 4px}}
+</style>
+<header>
+<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#1755af" d="M1 9 16 1l15 8-15 8zM1 13l13 7v11L1 24z"/><path fill="#f07829" d="M18 20l13-7v11l-13 7z"/></svg>
+<h1>FleetGrid</h1><span class="sub">Warehouse 01</span><span id="live" class="push"></span>
+<button id="stop">Emergency stop</button>
+</header>
+<main>
+<article>
+<div id="stage">
+<canvas id="world" aria-label="Warehouse scene. Drag to orbit and scroll to zoom."></canvas>
+<canvas id="map" hidden aria-label="Occupancy map from simulated range readings"></canvas>
+<div id="badges"></div><div class="hint" id="hint"></div>
+<div class="tools">
+<div class="modes"><button id="three" class="chosen">3D view</button><button id="two">SLAM map</button></div>
+<button class="push" id="track">Follow R01</button><button id="fit">Fit view</button>
+</div><div id="error" role="alert"></div>
+</div>
+<div class="transport">
+<button id="play" class="primary">Ⅱ Pause</button><button id="reset">Reset</button>
+<select id="speed" aria-label="Playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option></select>
+<span id="clock"></span>
+<label class="push"><input type="checkbox" checked id="paths">Routes</label>
+<label><input type="checkbox" id="lidar">LiDAR</label>
+<label><input type="checkbox" checked id="reflect">Reflections</label>
+</div>
+<section class="events"><h2>Event log <button class="push" id="export">Export CSV ↓</button></h2><div id="log"></div></section>
+</article>
+<aside>
+<section class="stats">
+<div><small>Moving</small><b id="moving"></b></div>
+<div><small>Delivered</small><b id="delivered"></b></div>
+<div><small>Mapped</small><b id="mapped"></b></div>
+</section>
+<section><h2>Robot fleet <small class="push">Battery</small></h2><div id="roster"></div></section>
+<section><h2 id="detail"></h2><div id="telemetry"></div>
+<div class="actions"><button id="block">Block route</button><button id="clear">Clear obstacles</button>
+<button id="link">Cut link</button><button id="resume">Release hold</button></div>
+<p id="message" role="status"></p>
+</section>
+<footer>Simulation only <span class="push" id="bridge">Local mode</span></footer>
+</aside>
+</main>
+<script src="fleet.js"></script><script src="warehouse.js"></script><script src="render.js"></script><script src="app.js"></script>
+</html>
