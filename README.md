@@ -14,7 +14,15 @@ Four mobile robots move boxes between pickup and delivery stations in a simulate
 4. Click **Restore link**. The robot stays on hold until you click **Release hold**. This prevents a brief reconnection from restarting motion.
 5. Try **Emergency stop** to halt the whole fleet. **Release stop** clears the fleet stop. Any individual link holds still apply.
 
-Drag the view to rotate it, scroll to zoom and use **Fit view** to return. **Export CSV** saves up to ten simulated minutes of readings at two samples per second per robot. **Reset** starts a fresh run and clears the log.
+## Explore the warehouse
+
+![Close-up of the mobile robot, gripper and loading aisle](detail.png)
+
+Select a robot in the fleet list or click its label on the floor. **Follow** zooms to 460% and temporarily hides racks in the way. Their footprints stay on the floor and the planner still avoids them. The speed chart shows the last 30 simulated seconds.
+
+Drag to orbit, Shift-drag the overview to pan, and scroll to zoom up to 800%. Use the expand button beside the zoom controls for full screen and press Esc to return. **Fit view** restores the wide view. Click **Event log** to inspect recent events.
+
+**Export CSV** saves up to ten simulated minutes of readings at two samples per second per robot. **Reset** starts a fresh run and clears the log.
 
 ## What the robots see
 
@@ -63,4 +71,6 @@ The bridge publishes the occupancy grid on `/fleetgrid/map`, along with estimate
 - **render.js** uses WebGL 2 GPU instancing, GGX PBR materials, planar reflections and per-object motion blur from a velocity buffer. Subsurface scattering on light diffusers and volumetric lighting use lightweight approximations. A fitted ACES color grading curve finishes the frame.
 - **index.html** and **app.js** provide the controls, camera, live telemetry, map and CSV export.
 
-If rendering slows down, switch off **Reflections** or use **SLAM map**. The simulation clock can run slower than wall time on a busy laptop.
+**Ray tracing** casts two shadow rays per floor pixel against simplified boxes for racks, robots and up to four obstacles. This is a hybrid WebGL renderer. The floor reflection uses a separate mirrored pass. Full-scene path tracing and dedicated ray-tracing hardware are not required.
+
+If rendering slows down, switch off **Ray tracing** or **Reflections** or use **SLAM map**. The simulation clock can run slower than wall time on a busy laptop.

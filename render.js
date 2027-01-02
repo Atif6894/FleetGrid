@@ -25,10 +25,11 @@ function renderer(canvas){
  layout(location=6) in vec2 speed;
  uniform vec3 right,up,eye,focus;
  uniform vec2 scale;
+ uniform float distanceToEye;
  uniform float mirror;
  out vec3 n,p,c;
  out vec2 velocity;
- out float kind;
+ flat out float kind;
  void main(){
    float a=params.x,b=params.y;
    vec3 d=vec3(cos(a),sin(a),0),e=vec3(-d.y,d.x,0),z=vec3(0,0,1);
@@ -37,40 +38,88 @@ function renderer(canvas){
    c=paint;kind=params.z;
    vec3 q=vec3(p.xy,p.z*mirror)-focus;
    vec3 motion=vec3(speed,0);
-   velocity=vec2(dot(motion,right),dot(motion,up))*scale*.5;
-   gl_Position=vec4(vec2(dot(q,right),dot(q,up))*scale,-dot(q,eye)*.027,1);
+   float perspective=1.-dot(q,eye)/distanceToEye;
+   velocity=vec2(dot(motion,right),dot(motion,up))*scale*.5/max(.1,perspective);
+   gl_Position=vec4(vec2(dot(q,right),dot(q,up))*scale,-dot(q,eye)*.012,perspective);
  }`,`
  in vec3 n,p,c;
  in vec2 velocity;
- in float kind;
+ flat in float kind;
  uniform float mirror;
  uniform vec3 eye;
+ uniform vec3 camera;
+ uniform bool trace;
+ uniform vec3 lowBox[14],highBox[14];
+ uniform int numBoxes;
+ // Analytic ray / AABB visibility. The second sample widens the penumbra.
+ float blocked(vec3 origin,vec3 invDir,int i){
+   vec3 a=(lowBox[i]-origin)*invDir,b=(highBox[i]-origin)*invDir;
+   vec3 t0=min(a,b),t1=max(a,b);
+   float entry=max(t0.x,max(t0.y,t0.z));
+   float exitT=min(t1.x,min(t1.y,t1.z));
+   return step(max(.001,entry),exitT);
+ }
+ float floorLight(vec3 pos,vec3 lamp){
+   float shadow=0.,contact=1.;
+   vec3 dir=1./lamp,dir2=1./(lamp+vec3(.07,-.055,0.));
+   for(int i=0;i<14;i++){
+     if(i>=numBoxes)break;
+     vec2 edge=max(max(lowBox[i].xy-pos.xy,pos.xy-highBox[i].xy),vec2(0.));
+     if(dot(edge,edge)>5.)continue;
+     shadow=max(shadow,.5*(blocked(pos,dir,i)+blocked(pos,dir2,i)));
+     contact=min(contact,smoothstep(0.,.52,length(edge)));
+   }
+   return (1.-.52*shadow)*(.67+.33*contact);
+ }
  layout(location=0) out vec4 rgb;
  layout(location=1) out vec4 vel;
  void main(){
-   vec3 N=normalize(n),L=normalize(vec3(-.45,-.6,1.)),H=normalize(eye+L);
+   vec3 V=normalize(camera-p);
+   vec3 N=normalize(n),L=normalize(vec3(-.53,-.45,1.)),H=normalize(V+L);
    vec3 albedo=pow(c,vec3(2.2));
-   float metal=kind==1.? .72:0.,rough=metal>.1?.39:.68;
-   float nl=max(dot(N,L),0.),nv=max(dot(N,eye),.01),nh=max(dot(N,H),0.);
+   float metal=kind==1.? .72:0.,rough=metal>.1?.32:.59;
+   float nl=max(dot(N,L),0.),nv=max(dot(N,V),.01),nh=max(dot(N,H),0.);
    float a2=pow(rough,4.),k=pow(rough+1.,2.)*.125;
    float D=a2/(3.14159*pow(nh*nh*(a2-1.)+1.,2.));
    float G=.25/((nl*(1.-k)+k)*(nv*(1.-k)+k));
    vec3 F=mix(vec3(.04),albedo,metal);
-   F+=(1.-F)*pow(1.-max(dot(eye,H),0.),5.);
-   vec3 col=albedo*(.34+.14*N.z)+nl*(albedo*(1.-metal)*.68+F*D*G*1.6);
+   F+=(1.-F)*pow(1.-max(dot(V,H),0.),5.);
+   vec3 ambient=albedo*vec3(.24,.30,.39)*(.92+.55*N.z);
+   float rim=max(dot(N,normalize(vec3(.7,.8,.28))),0.);
+   vec3 col=ambient+nl*(albedo*(1.-metal)*.91+F*D*G*2.1);
+   col+=rim*(albedo*.22+vec3(.018,.026,.033)*metal);
+   col*=.64+.36*smoothstep(0.,.54,p.z);
+   if(metal>.1)col+=vec3(.07,.09,.12)*pow(1.-min(nv,1.),3.);
+   if(kind==6.){ // printed shipping labels
+     vec2 uv=p.xy;
+     if(abs(N.y)>.5)uv.y=p.z;
+     if(fract(uv.y*29.)<.67)col*=.07+.93*step(.51,fract(uv.x*163.)+.22*sin(uv.x*331.));
+   }
    // Thin polymer diffuser: wrapped backlight and forward scattering.
    if(kind==2.)col+=albedo*(.62+.45*max(dot(-N,L),0.)+.32*pow(1.-min(nv,1.),3.));
    if(kind==3.)col=albedo*1.8;
-   if(kind==4.)col*=.84+.16*smoothstep(0.,.026,min(abs(fract(p.x)-.5),abs(fract(p.y)-.5)));
+   if(kind==4.){
+     vec2 uv=abs(fract(p.xy)-.5);
+     float seam=smoothstep(.001,.014,min(uv.x,uv.y));
+     float grain=fract(52.982*fract(dot(floor(p.xy*185.),vec2(.06711,.00584))));
+     col=albedo*(.86+.14*seam)*(.97+.06*grain);
+     col+=vec3(.033,.04,.054)*pow(max(0.,sin((p.x+p.y*.36)*1.3)),6.);
+     if(trace)col*=floorLight(p+vec3(0.,0.,.012),L);
+   }
+   if(kind==7.){
+     vec2 grid=abs(fract(p.xy)-.5);
+     col=vec3(.016,.025,.036)+.01*(1.-smoothstep(.001,.017,min(grid.x,grid.y)));
+     col*=max(.38,1.-.035*length(p.xy-vec2(10.,7.)));
+   }
    // Integrate haze in the overhead strip lights.
    float haze=0.;
    for(int i=0;i<6;i++){
      vec3 q=p+eye*(float(i)*.62);
      float s=fract((q.x+.27*q.z)/6.)-.5;
-     haze+=exp(-s*s*44.)*.004;
+     haze+=exp(-s*s*44.)*.0028;
    }
    col+=haze*vec3(.84,.91,1.);
-   float opacity=kind==4.?.90:kind==5.?.26:1.;
+   float opacity=kind==4.?.87:kind==5.?.26:1.;
    rgb=vec4(col,opacity);
    vel=vec4(.5+velocity*22.,0.,opacity);
  }`);
@@ -159,11 +208,34 @@ function renderer(canvas){
    if(w!==width||h!==height)resize(w,h);
    gl.viewport(0,0,w,h);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
    gl.enable(gl.DEPTH_TEST);gl.useProgram(scene);
-   gl.clearBufferfv(gl.COLOR,0,[.48,.53,.58,1]);gl.clearBufferfv(gl.COLOR,1,[.5,.5,0,1]);
+   gl.clearBufferfv(gl.COLOR,0,[.014,.021,.033,1]);gl.clearBufferfv(gl.COLOR,1,[.5,.5,0,1]);
    gl.clear(gl.DEPTH_BUFFER_BIT);
    const a=cam.yaw,s=Math.sin(a),c=Math.cos(a),u=Math.sin(cam.pitch),v=Math.cos(cam.pitch);
    const f=Math.min(w/(22*Math.abs(c)+16*Math.abs(s)+1),h/((16*Math.abs(c)+22*Math.abs(s))*u+3))*cam.zoom;
-   const focus=cam.follow?[selected.x,selected.y,.5]:[10,7,.35];
+   // Keep the tracked robot visible from low angles by cutting away
+   // the front of any rack between the camera and the lift.
+   options.cut=new Set();
+   if(cam.follow){
+     for(const r of banks)for(let dz=0;dz<1.85;dz+=.1){
+       const x=selected.x-dz*s*v/u,y=selected.y+dz*c*v/u;
+       if(x>r.x-.72&&x<r.x+r.n-.28&&y>r.y-.75&&y<r.y+1.75)options.cut.add(r);
+     }
+   }
+   const focus=cam.follow?[selected.x,selected.y,.53]:[cam.x,cam.y,.34];
+   const distance=Math.max(12,47/Math.sqrt(cam.zoom));
+   const loc=name=>gl.getUniformLocation(scene,name);
+   gl.uniform1f(loc('distanceToEye'),distance);
+   gl.uniform3f(loc('camera'),focus[0]-s*v*distance,focus[1]+c*v*distance,focus[2]+u*distance);
+   gl.uniform1i(loc('trace'),options.trace?1:0);
+   const lo=[],hi=[];
+   function proxy(x,y,w,d,h){lo.push(x-w/2,y-d/2,0);hi.push(x+w/2,y+d/2,h)}
+   for(const r of banks)if(!options.cut.has(r))proxy(r.x+(r.n-1)/2,r.y+.5,r.n,1.9,1.84);
+   for(const b of sim.bots)proxy(b.x,b.y,.8,.72,.52);
+   for(const k of [...sim.blocks].slice(0,4))proxy(X(k),Y(k),.87,.87,.64);
+   gl.uniform3fv(loc('lowBox[0]'),lo);gl.uniform3fv(loc('highBox[0]'),hi);
+   gl.uniform1i(loc('numBoxes'),lo.length/3);
+   clear();
+   shape(10,7,-.53,96,96,.10,0x1c2936,7);batch(1);gl.clear(gl.DEPTH_BUFFER_BIT);
    for(const [name,vec] of Object.entries({right:[c,s,0],up:[s*u,-c*u,v],eye:[-s*v,c*v,u],focus}))
      gl.uniform3fv(gl.getUniformLocation(scene,name),vec);
    gl.uniform2f(gl.getUniformLocation(scene,'scale'),2*f/w,2*f/h);
@@ -175,11 +247,11 @@ function renderer(canvas){
      gl.clear(gl.DEPTH_BUFFER_BIT);
    }
    meshes.forEach(m=>m.items=[]);
-   shape(10,7,-.14,21.5,15.5,.28,0xb7c1c5,4);
+   shape(10,7,-.18,22.35,16.25,.36,0x81909a,4);
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
    batch(1);clear();
-   for(const r of banks)shape(r.x+r.n/2-.38,r.y+.59,.006,r.n+.25,2.26,.008,0x26333f,5);
-   for(const b of sim.bots)shape(b.x+.04,b.y+.06,.009,1.08,.98,.008,0x101620,5,0,0,1);
+   if(!options.trace)for(const r of banks)if(!options.cut.has(r))shape(r.x+r.n/2-.38,r.y+.59,.006,r.n+.25,2.26,.008,0x26333f,5);
+   if(!options.trace)for(const b of sim.bots)shape(b.x+.04,b.y+.06,.009,1.08,.98,.008,0x101620,5,0,0,1);
    batch(1);gl.disable(gl.BLEND);
    meshes.forEach((m,i)=>m.items=objects[i]);batch(1);
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.disable(gl.DEPTH_TEST);gl.useProgram(post);
@@ -188,7 +260,10 @@ function renderer(canvas){
      gl.uniform1i(gl.getUniformLocation(post,i?'flow':'light'),i);
    });
    gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
-   return (x,y,z)=>[(w/2+f*((x-focus[0])*c+(y-focus[1])*s))/w,
-     (h/2-f*((x-focus[0])*s*u-(y-focus[1])*c*u+(z-focus[2])*v))/h];
+   return (x,y,z)=>{
+     const dx=x-focus[0],dy=y-focus[1],dz=z-focus[2];
+     const pixels=f/(1-(-dx*s*v+dy*c*v+dz*u)/distance);
+     return [.5+pixels*(dx*c+dy*s)/w,.5-pixels*(dx*s*u-dy*c*u+dz*v)/h];
+   };
  };
 }

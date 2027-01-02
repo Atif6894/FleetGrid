@@ -6,17 +6,17 @@ const bridge=location.protocol==='http:'&&location.search==='?ros';
 const nameOf=b=>'R0'+b.id;
 const time=t=>new Date(t*50).toISOString().slice(11,19);
 const selected=()=>sim.bots[index];
-function fit(){cam={yaw:.29,pitch:.85,zoom:1.01,follow:false};dirty=true}
+function fit(){cam={x:10,y:7.63,yaw:.158,pitch:.68,zoom:1.13,follow:false};dirty=true}
 fit();
 function fail(e){$('error').textContent=e.message}
 try{draw=renderer($('world'))}catch(e){flat=true;fail(e)}
 const tags=sim.bots.map((b,i)=>{
- const el=document.createElement('span');el.className='tag';el.textContent=nameOf(b);
- el.style.background='#'+colors[i].toString(16).padStart(6,'0');
+ const el=document.createElement('button');el.onclick=()=>{index=i;dirty=true};el.className='tag';el.textContent=nameOf(b);
+ el.style.setProperty('--bot','#'+colors[i].toString(16).padStart(6,'0'));
  $('badges').append(el);
  const btn=document.createElement('button');btn.className='bot';
- btn.innerHTML='<span class="robot"><i></i>'+nameOf(b)+'</span><span></span><span class="bat"><span></span><meter min="0" max="100"></meter></span>';
- btn.querySelector('i').style.background=el.style.background;
+ btn.innerHTML='<span class="robot"><i></i>'+nameOf(b)+'</span><span></span><span class="bat"><span></span><i><b></b></i></span>';
+ btn.querySelector('i').style.background=el.style.getPropertyValue('--bot');
  btn.onclick=()=>{index=i;dirty=true};
  $('roster').append(btn);
  return el;
@@ -27,10 +27,10 @@ function action(id,fn){
 action('play',()=>playing=!playing);
 action('reset',()=>{sim=new Fleet();index=0;playing=true;carry=0;historyRows=[];previous=-1;fit()});
 action('stop',()=>{sim.stop=!sim.stop;for(const b of sim.bots)b.v=0;sim.note(sim.stop?'Emergency stop engaged':'Fleet released')});
-action('fit',()=>{fit();flat=!draw});
+action('fit',()=>{fit();cam.zoom=.98;flat=!draw});
 action('two',()=>flat=true);
 action('three',()=>flat=!draw);
-action('track',()=>{flat=!draw;cam.follow=!cam.follow;cam.zoom=cam.follow?2.65:1.01});
+action('track',()=>{flat=!draw;cam.follow=!cam.follow;if(cam.follow){cam.zoom=4.6;cam.pitch=.65}else fit()});
 action('block',b=>{if(!sim.block(b))sim.note('No free route cell. Try another robot.')});
 action('clear',()=>{sim.blocks.clear();for(const b of sim.bots)if(b.next===null)sim.plan(b);sim.note('Obstacles cleared')});
 action('link',b=>{b.link=!b.link;if(b.link)b.age=0;sim.note(nameOf(b)+(b.link?' link restored':' link disconnected'))});
@@ -40,16 +40,37 @@ action('export',()=>{
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
  a.download='fleet-'+sim.t+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 });
-for(const id of ['lidar','paths','reflect'])$(id).onchange=()=>dirty=true;
+const changeZoom=f=>{cam.zoom=Math.max(.55,Math.min(8,cam.zoom*f));dirty=true};
+action('plus',()=>changeZoom(1.25));
+action('minus',()=>changeZoom(.8));
+action('expand',async()=>{
+ try{
+   if(document.fullscreenElement)await document.exitFullscreen();
+   else await $('stage').requestFullscreen();
+ }catch{sim.note('Full screen unavailable')}
+});
+document.onfullscreenchange=()=>dirty=true;
+action('events',()=>{
+ const open=$('log').hidden;
+ $('log').hidden=!open;$('events').setAttribute('aria-expanded',String(open));
+ $('events').textContent=open?'Event log ▾':'Event log ▴';
+});
+for(const id of ['lidar','paths','reflect','trace'])$(id).onchange=()=>dirty=true;
 const world=$('world');
-world.onpointerdown=e=>{world.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,cam.yaw,cam.pitch]};
+world.onpointerdown=e=>{world.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,cam.yaw,cam.pitch,e.shiftKey,cam.x,cam.y]};
 world.onlostpointercapture=()=>drag=null;
 world.onpointermove=e=>{
  if(!drag)return;
+ if(drag[4]&&!cam.follow){
+   const rate=1/Math.min(world.clientWidth/25,world.clientHeight/16)/cam.zoom,dx=(e.clientX-drag[0])*rate,dy=(e.clientY-drag[1])*rate/Math.sin(cam.pitch);
+   const c=Math.cos(cam.yaw),s=Math.sin(cam.yaw);
+   cam.x=Math.max(0,Math.min(20,drag[5]-dx*c+dy*s));
+   cam.y=Math.max(0,Math.min(14,drag[6]-dx*s-dy*c));dirty=true;return;
+ }
  cam.yaw=drag[2]+(e.clientX-drag[0])*.007;
  cam.pitch=Math.min(1.54,Math.max(.25,drag[3]+(e.clientY-drag[1])*.007));dirty=true;
 };
-world.onwheel=e=>{e.preventDefault();cam.zoom=Math.max(.55,Math.min(5,cam.zoom*Math.exp(-e.deltaY*.001)));dirty=true};
+world.onwheel=e=>{e.preventDefault();changeZoom(Math.exp(-e.deltaY*.001))};
 window.onresize=()=>dirty=true;
 function mapView(canvas,w,h,opt){
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
@@ -67,7 +88,7 @@ function mapView(canvas,w,h,opt){
    ctx.lineTo(b.px+d*Math.cos(a),b.py+d*Math.sin(a));ctx.stroke();
  });
  for(const r of sim.bots){
-   ctx.fillStyle=ctx.strokeStyle=tags[r.id-1].style.background;
+   ctx.fillStyle=ctx.strokeStyle=tags[r.id-1].style.getPropertyValue('--bot');
    if(opt.paths){
      ctx.beginPath();ctx.moveTo(r.px,r.py);ctx.lineWidth=.09;
      for(const k of [r.next,...r.path])if(k!==null)ctx.lineTo(X(k),Y(k));
@@ -78,22 +99,27 @@ function mapView(canvas,w,h,opt){
  return (x,y)=>[.5+s*(x-10)/w,.5+(s*(y-7-.48)+8)/h];
 }
 function display(){
- const b=selected(),d=Math.min(2,Math.max(1.35,devicePixelRatio));
+ const b=selected(),d=Math.min(2,Math.max(1.6,devicePixelRatio));
  const w=Math.round($('stage').clientWidth*d),h=Math.round($('stage').clientHeight*d);
- const opt={paths:$('paths').checked,lidar:$('lidar').checked,reflect:$('reflect').checked};
+ const opt={paths:$('paths').checked,lidar:$('lidar').checked,reflect:$('reflect').checked,trace:$('trace').checked};
  world.hidden=flat;$('map').hidden=!flat;
  $('three').classList.toggle('chosen',!flat);$('two').classList.toggle('chosen',flat);
+ $('zoom').hidden=flat;$('trace').disabled=flat;
+ $('scale').textContent=Math.round(cam.zoom*100)+'%';
  $('track').disabled=flat;$('reflect').disabled=flat;
  $('track').textContent=cam.follow?'Overview':'Follow '+nameOf(b);
- $('hint').textContent=flat?'White · free     /     Dark · occupied     /     Gray · unknown':'Drag to orbit   ·   Scroll to zoom';
+ $('hint').textContent=flat?'White · free     /     Dark · occupied     /     Gray · unknown':'Drag to orbit   ·   Shift + drag to pan   ·   Scroll to zoom';
+ if(!flat&&cam.follow)$('hint').textContent='Follow mode   ·   Foreground racks cut away';
  const project=flat?mapView($('map'),w,h,opt):draw(sim,cam,b,opt,w,h);
  sim.bots.forEach((r,i)=>{
    const [x,y]=flat?project(r.px,r.py):project(r.x,r.y,1.34);
    const tag=tags[i];tag.style.left=x*100+'%';tag.style.top=y*100+'%';
    tag.classList.toggle('selected',i===index);
+   tag.hidden=x<0||x>1||y<0||y>1;
    const node=$('roster').children[i];node.classList.toggle('selected',i===index);
    node.children[1].textContent=sim.state(r);
-   node.lastChild.firstChild.textContent=Math.round(r.battery)+'%';node.querySelector('meter').value=r.battery;
+   node.lastChild.firstChild.textContent=Math.round(r.battery)+'%';const bar=node.querySelector('b');
+   bar.style.width=r.battery+'%';bar.style.background=r.battery<28?'#ffb362':'#9edfac';
  });
  const alert=sim.bots.some(r=>r.hold||!r.link);
  $('live').textContent=sim.stop?'Stopped':alert?'Link alert':playing?'Running':'Paused';
@@ -110,7 +136,11 @@ function display(){
  $('resume').disabled=!b.hold||!b.link||sim.stop;
  $('link').textContent=b.link?'Cut link':'Restore link';
  $('clear').disabled=!sim.blocks.size;
- $('log').innerHTML=sim.log.slice(0,4).map(([t,msg])=>'<div class="event"><time>'+time(t)+'</time>'+msg+'</div>').join('');
+ const points=historyRows.slice(-240).filter((_,i)=>i%4===index).map(row=>Number(row.split(',')[5]));
+ const line=points.map((v,i)=>(i?'L':'M')+(300-5*(points.length-1-i))+','+(45-26*v)).join('');
+ $('wave').setAttribute('d',line);$('fill').setAttribute('d',line?line+'L300,45H'+(300-5*(points.length-1))+'Z':'');
+ $('latest').textContent=time(sim.log[0][0])+'   /   '+sim.log[0][1];
+ $('log').innerHTML=sim.log.map(([t,msg])=>'<div class="event"><time>'+time(t)+'</time>'+msg+'</div>').join('');
 }
 async function publish(){
  if(!bridge||sending||previous===sim.t||sim.t%4!==0)return;

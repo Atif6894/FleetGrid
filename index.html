@@ -5,99 +5,124 @@
 <title>FleetGrid · Warehouse 01</title>
 <style>
 *{box-sizing:border-box}
-:root{--line:#d8dfe2;--ink:#17232c;--soft:#576673;--paper:#f5f7f8;--accent:#154fa4}
-body{margin:0;font:14px "Segoe UI",system-ui,sans-serif;color:var(--ink)}
-header,.row,button,.tools,footer,.modes,.transport,h2{display:flex;align-items:center;gap:10px}
-header{height:64px;padding:0 22px;border-bottom:1px solid var(--line)}
-h1,h2{margin:0;font-weight:650;letter-spacing:-.5px}h1{font-size:21px}h2{font-size:16px}
-small,.sub,p,footer{font-size:12px;color:var(--soft);line-height:1.5;font-weight:400;letter-spacing:0}
+:root{color-scheme:dark;--bg:#101519;--panel:#171d22;--edge:#30383f;--muted:#a3afb9;--ink:#f3f6f8;--key:#d5f76b;--mono:Consolas,"Courier New",monospace}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px "Segoe UI",system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit;cursor:pointer}
+header,button,.row,.modes,.tools,.transport,footer,h2,label,.event,.robot,.zoom{display:flex;align-items:center;gap:9px}
+button,select{height:34px;font-size:13px;font-weight:550;justify-content:center;padding:0 12px;background:#242c32;border:1px solid #39434c;border-radius:5px;white-space:nowrap}
+button:hover,select:hover{background:#323d46;border-color:#52616c}
+button:disabled{opacity:.42;cursor:default}
+button:focus-visible,select:focus-visible{outline:2px solid var(--key)}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;flex:none}
 .push{margin-left:auto}
-button,select{cursor:pointer;font:600 13px "Segoe UI",system-ui,sans-serif;border:1px solid #cbd3d8;color:inherit;background:white;border-radius:5px;height:34px;padding:0 12px;justify-content:center;gap:6px}
-button:hover,select:hover{background:#eef2f4;border-color:#8794a0}
-button:disabled{opacity:.46;cursor:default}
-button:focus-visible,canvas:focus-visible{outline:3px solid #619eec}
-#stop{color:#b82716;border-color:#e1ada9}
-#stop:before{content:"";width:10px;height:10px;background:currentColor;border-radius:2px}
-#stop.active{background:#b82716;color:white}
-#live:before{content:"";display:inline-block;width:8px;height:8px;background:#14815a;border-radius:50%;margin-right:7px}
-#live.warn:before{background:#cb421d}
-#live{font-size:13px;font-weight:600;margin-right:9px}
-.sub{border-left:1px solid var(--line);padding-left:16px;margin-left:6px;font-size:14px}
-main{display:grid;grid-template-columns:minmax(0,1fr) 354px;min-height:calc(100svh - 64px)}
-article,aside{display:flex;flex-direction:column;min-width:0}
-aside{border-left:1px solid var(--line)}
-#stage{position:relative;flex:1;min-height:470px;background:#cdd6db;overflow:hidden}
-canvas{display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:none;cursor:grab}
-canvas:active{cursor:grabbing}
 [hidden]{display:none!important}
-.tools,.hint,#badges,#error{position:absolute}
-.tools{top:16px;left:17px;right:17px;gap:6px}
-.tools button,.modes{background:#ffffffee;border:0;box-shadow:0 1px 3px #1c37411c}
-.modes{padding:3px;gap:2px;border-radius:6px}
-.modes button{height:29px;box-shadow:none;background:transparent}
-.tools .chosen,.primary{color:white;background:#20303f}
-.tools button:hover,.primary:hover{background:#384d60;color:white}
-.hint{left:19px;bottom:13px;color:#283941;font-size:12px;pointer-events:none;background:#ffffffc9;padding:4px 8px;border-radius:4px}
+header{height:58px;border-bottom:1px solid var(--edge);padding:0 19px;gap:12px}
+#mark{width:29px;height:29px;fill:var(--key);stroke:none}
+h1,h2{margin:0;font-weight:600;letter-spacing:-.35px}
+h1{font-size:20px;letter-spacing:-.75px}h2{font-size:15px}
+#area{margin-left:10px;padding-left:20px;border-left:1px solid #445058;font-size:14px;font-weight:500;color:#c2cad0}
+small,.hint,footer,p,time{font-size:12px;color:var(--muted);font-weight:400;letter-spacing:0}
+#live{font:12px var(--mono);display:flex;align-items:center;gap:8px}
+#live:before{content:"";background:#86e7a2;height:7px;width:7px;border-radius:50%}
+#live.warn:before{background:#ff846a}
+#stop{border-color:#743d39;background:#321f20;color:#ff9f90;margin-left:8px}
+#stop:hover,#stop.active{background:#be382a;color:white}
+#stop:before{content:"";height:10px;width:10px;background:currentColor;border-radius:2px}
+#export{background:transparent}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(322px,23vw,380px);min-height:calc(100svh - 58px)}
+article,aside{display:flex;flex-direction:column;min-width:0}
+aside{border-left:1px solid var(--edge);background:var(--panel)}
+#stage{position:relative;isolation:isolate;flex:1;min-height:490px;overflow:hidden;background:#1e2932}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#world{cursor:grab;touch-action:none}
+#world:active{cursor:grabbing}
+.tools,.hint,.zoom,#badges,#error{position:absolute}
 #badges{inset:0;pointer-events:none}
-.tag{position:absolute;transform:translate(-50%,-100%);color:white;padding:3px 7px;border-radius:4px;font:700 12px Consolas,monospace;box-shadow:0 1px 4px #10203730}
-.tag.selected{outline:2px solid white}
-#error{top:40%;left:10%;max-width:80%;color:#ad2112;background:white}
-.transport{padding:11px 17px;flex-wrap:wrap;border-block:1px solid var(--line)}
-#play{min-width:86px}
-code,time,#clock,.num{font:13px Consolas,monospace;font-variant-numeric:tabular-nums}
-#clock{margin-left:6px}
-label{font-size:13px;display:flex;align-items:center;gap:6px}
-input{accent-color:var(--accent);width:15px;height:15px;margin:0}
-section{padding:18px 20px}aside section{border-bottom:1px solid var(--line)}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.stats b{display:block;font:600 23px "Segoe UI",sans-serif;letter-spacing:-.6px;margin-top:2px}
-.bot{display:grid;grid-template-columns:61px 1fr 54px;gap:6px;width:100%;height:49px;text-align:left;border:0;background:white;border-bottom:1px solid #e6eaed;border-radius:0;font-weight:500;padding:0 9px}
-.bot.selected{background:#eaf1fb;box-shadow:inset 3px 0 var(--accent)}
-.robot{display:flex;gap:7px;align-items:center;font-weight:650}
-.robot i{width:10px;height:10px;border-radius:2px}
-.bat{text-align:right;font:13px Consolas,monospace}
-meter{display:block;width:100%;height:6px;margin-top:1px}
-#roster{margin-top:12px}
-#telemetry{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin:15px 0}
-#telemetry code{display:block;margin-top:2px;font-size:14px}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tag{position:absolute;transform:translate(-50%,-100%);border-radius:3px;background:#0b1117ef;box-shadow:0 2px 4px #0004;padding:4px 6px;font:600 12px var(--mono);border-left:4px solid var(--bot);pointer-events:auto;height:auto}
+.tag.selected{outline:1px solid white}
+.tag:after{content:"";position:absolute;width:1px;height:9px;background:white;left:46%;top:100%}
+.tools{top:16px;left:17px;right:17px;gap:7px}
+.tools button,.zoom,.modes{background:#131a20f5;border:1px solid #46525c;border-radius:6px}
+.modes{padding:3px;gap:2px}
+.modes button,.zoom button{background:transparent;border:0;height:29px;border-radius:4px;color:#b8c4ce}
+.tools button:hover,.zoom button:hover{color:white;background:#34414c}
+.modes .chosen{color:white;background:#394650}
+.zoom{bottom:15px;right:16px;gap:0;padding:2px}
+.zoom button{width:31px;padding:0;font-size:18px}
+#scale{font:12px var(--mono);min-width:49px;text-align:center}
+.hint{bottom:15px;left:17px;background:#0a1016ce;color:#d6dfe6;padding:6px 9px;border-radius:4px;pointer-events:none}
+#error{top:40%;left:6%;background:#3d1714}
+.transport{padding:12px 17px;gap:9px;flex-wrap:wrap;border-block:1px solid var(--edge)}
+#play{min-width:88px;color:#14200d;background:var(--key);border:0;font-weight:650}
+#play:hover{background:#e4ff93}
+#reset{padding:0;width:35px}
+#clock{font:14px var(--mono);margin:0 6px}
+label{font-size:12px;color:#dbe3e9;gap:5px;margin-left:6px}
+input{accent-color:var(--key);height:14px;width:14px;margin:0}
+section{padding:16px 18px;border-bottom:1px solid var(--edge)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stats b{display:block;font-size:23px;letter-spacing:-.8px;margin-top:3px;font-weight:550;font-variant-numeric:tabular-nums}
+.stats div+div{border-left:1px solid var(--edge);padding-left:13px}
+#roster{margin:11px -8px 0}
+.bot{display:grid;width:100%;height:43px;grid-template-columns:60px 1fr 88px;border:1px solid transparent;text-align:left;padding:0 9px;background:transparent;font-weight:400;color:#b5c1ca}
+.bot:hover{background:#222b32}
+.bot.selected{background:#2a343c;border-color:#47545e;color:white}
+.robot{font:600 14px var(--mono);color:white}
+.robot i{width:9px;height:9px;border-radius:2px}
+.bat{display:flex;align-items:center;justify-content:flex-end;gap:8px;font:12px var(--mono)}
+.bat i{width:43px;height:6px;background:#49545b;border-radius:1px;overflow:hidden}
+.bat i b{display:block;height:100%;background:#9edfac}
+#telemetry{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin:13px 0}
+code{display:block;font:15px var(--mono);margin-top:3px}
+#signal{width:100%;height:48px;display:block;stroke-width:1.6;margin:6px 0 14px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .actions button{padding:0 5px}
-#message{margin:12px 0 0;min-height:36px}
-footer{padding:13px 20px;margin-top:auto}
-.events{min-height:174px}
-.events button{height:28px;font-size:12px}
-#log{margin-top:9px}
-.event{display:flex;gap:17px;align-items:center;line-height:25px;font-size:13px}
-time{color:var(--soft);font-size:12px}
-#bridge{color:var(--soft)}
-@media(max-width:1080px){main{grid-template-columns:minmax(0,1fr) 319px}section{padding:15px}.transport{gap:8px}.tools button{padding:0 8px}.sub{display:none}}
-@media(max-width:830px){main{grid-template-columns:100%}header{padding:0 12px;height:54px;gap:6px}h1{font-size:17px}#live{font-size:11px;margin-right:2px}#stop{font-size:12px;padding:0 7px}#stage{min-height:clamp(345px,67vw,490px)}.tools{top:8px;left:8px;right:8px}.tools button{font-size:12px}.hint{font-size:10px;left:7px;bottom:7px}.transport{padding:10px}.transport .push{margin:0}.events{order:3;min-height:auto}aside{border:0;border-top:1px solid var(--line)}.tag{font-size:10px;padding:2px 4px}}
+#link{color:#ffd191}
+#resume:enabled{color:var(--key)}
+#message{line-height:1.5;margin:10px 0 0;min-height:36px}
+footer{margin-top:auto;padding:11px 18px}
+.events{padding:0;border:0;position:relative;display:flex;align-items:center;height:44px}
+.events button{height:100%;border:0;background:transparent;color:var(--muted);padding:0 17px}
+#latest{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:14px}
+#log{position:absolute;bottom:100%;background:#12191ff7;width:100%;max-height:220px;overflow:auto;border-top:1px solid var(--edge);padding:10px 18px}
+.event{line-height:26px;font-size:13px;gap:16px}
+time{font-family:var(--mono)}
+@media(min-width:831px) and (max-height:810px){section{padding:12px 16px}.bot{height:39px}#signal{height:38px;margin:5px 0 9px}#telemetry{gap:10px;margin:10px 0}}
+@media(max-width:1120px){.transport{gap:6px;padding:10px}.transport label{margin-left:0}.transport .push{margin-left:auto}#area{display:none}#clock{margin:0}.tools button{padding:0 8px}}
+@media(max-width:830px){main{grid-template-columns:100%}header{padding:0 10px;gap:6px;height:54px}h1{font-size:17px}#live{font-size:11px}#stop{font-size:12px;padding:0 7px;margin-left:0}#export span{display:none}#export{padding:0;width:33px}#stage{min-height:clamp(380px,75vw,560px)}.tools{top:8px;left:8px;right:8px;gap:4px}.tools button{font-size:12px;padding:0 7px}.hint{display:none}.transport .push{margin-left:0}.transport{justify-content:space-between}aside{border-left:none;border-top:1px solid var(--edge)}.tag{font-size:10px;padding:2px 3px}.tools svg{display:none}}
+@media(max-width:480px){#live{font-size:0}.transport{display:grid;grid-template-columns:repeat(4,auto);row-gap:13px}.transport label:last-child{grid-column:3/5}#mark{width:22px}}
 </style>
 <header>
-<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="#1755af" d="M1 9 16 1l15 8-15 8zM1 13l13 7v11L1 24z"/><path fill="#f07829" d="M18 20l13-7v11l-13 7z"/></svg>
-<h1>FleetGrid</h1><span class="sub">Warehouse 01</span><span id="live" class="push"></span>
+<svg id="mark" viewBox="0 0 32 32"><path d="M1 9 16 1l15 8-15 8zM1 13l13 7v11L1 24zM18 20l13-7v5l-8 4v6l-5 3z"/></svg>
+<h1>FleetGrid</h1><span id="area">Warehouse 01</span><span id="live" class="push"></span>
+<button id="export" aria-label="Export CSV"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Export CSV</span></button>
 <button id="stop">Emergency stop</button>
 </header>
 <main>
 <article>
 <div id="stage">
-<canvas id="world" aria-label="Warehouse scene. Drag to orbit and scroll to zoom."></canvas>
+<canvas id="world" aria-label="Warehouse scene. Drag to orbit, Shift-drag to pan and scroll to zoom."></canvas>
 <canvas id="map" hidden aria-label="Occupancy map from simulated range readings"></canvas>
 <div id="badges"></div><div class="hint" id="hint"></div>
 <div class="tools">
-<div class="modes"><button id="three" class="chosen">3D view</button><button id="two">SLAM map</button></div>
-<button class="push" id="track">Follow R01</button><button id="fit">Fit view</button>
-</div><div id="error" role="alert"></div>
+<div class="modes"><button id="three" class="chosen"><svg viewBox="0 0 24 24"><path d="M12 2 2 7v10l10 5 10-5V7zM2 7l10 5 10-5M12 12v10"/></svg>3D view</button>
+<button id="two"><svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>SLAM map</button></div>
+<button class="push" id="track">Follow R01</button><button id="fit"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>Fit view</button>
+</div>
+<div class="zoom" id="zoom"><button id="minus" aria-label="Zoom out">−</button><span id="scale"></span><button id="plus" aria-label="Zoom in">+</button><button id="expand" title="Expand warehouse" aria-label="Expand warehouse"><svg viewBox="0 0 24 24"><path d="M15 3h6v6m0-6-7 7M9 21H3v-6m0 6 7-7"/></svg></button></div>
+<div id="error" role="alert"></div>
 </div>
 <div class="transport">
-<button id="play" class="primary">Ⅱ Pause</button><button id="reset">Reset</button>
+<button id="play">Pause</button>
+<button id="reset" aria-label="Reset simulation" title="Reset simulation"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg></button>
 <select id="speed" aria-label="Playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option></select>
 <span id="clock"></span>
 <label class="push"><input type="checkbox" checked id="paths">Routes</label>
 <label><input type="checkbox" id="lidar">LiDAR</label>
 <label><input type="checkbox" checked id="reflect">Reflections</label>
+<label><input type="checkbox" checked id="trace">Ray tracing</label>
 </div>
-<section class="events"><h2>Event log <button class="push" id="export">Export CSV ↓</button></h2><div id="log"></div></section>
+<section class="events"><button id="events" aria-expanded="false">Event log ▴</button><span id="latest"></span><div id="log" hidden></div></section>
 </article>
 <aside>
 <section class="stats">
@@ -107,6 +132,8 @@ time{color:var(--soft);font-size:12px}
 </section>
 <section><h2>Robot fleet <small class="push">Battery</small></h2><div id="roster"></div></section>
 <section><h2 id="detail"></h2><div id="telemetry"></div>
+<div class="row"><small>Speed history</small><small class="push">Last 30 s</small></div>
+<svg id="signal" viewBox="0 0 300 48" preserveAspectRatio="none" aria-label="Selected robot speed, 0 to 1.6 metres per second"><path stroke="#354047" stroke-width="1" d="M0 3H300M0 24H300M0 45H300"/><path id="fill" stroke="none" fill="#d5f76b13"/><path id="wave" stroke="#d5f76b"/></svg>
 <div class="actions"><button id="block">Block route</button><button id="clear">Clear obstacles</button>
 <button id="link">Cut link</button><button id="resume">Release hold</button></div>
 <p id="message" role="status"></p>
